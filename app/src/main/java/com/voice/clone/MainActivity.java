@@ -13,7 +13,7 @@ import java.nio.*;
 
 public class MainActivity extends Activity {
   LinearLayout box; TextView status; EditText text; CheckBox consent; ProgressBar bar;
-  Button get, rec, pick, make, play, save; Button[] cards=new Button[3]; float[] voice; File out; volatile boolean recording; MediaPlayer player;
+  Button get, rec, pick, make, play, save; Button[] cards=new Button[2]; float[] voice; File out; volatile boolean recording; MediaPlayer player;
   int model; boolean busy; final Handler ui=new Handler(Looper.getMainLooper());
 
   protected void onCreate(Bundle b) {
@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
     box = new LinearLayout(this); box.setOrientation(1); box.setPadding(48,48,48,48); box.setLayoutDirection(1);
     label("استنساخ الصوت",30); label("يعمل على جهازك بدون إنترنت بعد تنزيل الموديل",14);
     label("١. اختر الموديل",18);
-    for (int i=0;i<3;i++) { final int k=i; cards[i]=button(Models.NAMES[i], v -> { model=k; getPreferences(0).edit().putInt("model",k).apply(); paint(); }, false); }
+    for (int i=0;i<2;i++) { final int k=i; cards[i]=button(Models.NAMES[i], v -> { model=k; getPreferences(0).edit().putInt("model",k).apply(); paint(); }, false); }
     get = button("", v -> {
       if (DownloadService.running) return;
       if (Build.VERSION.SDK_INT>=33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
   GradientDrawable shape(boolean fill){ GradientDrawable g=new GradientDrawable(); g.setCornerRadius(40); g.setColor(fill?Color.BLACK:Color.WHITE); g.setStroke(3,Color.BLACK); return g; }
   void paint(){
     boolean have=Models.ready(getFilesDir(),model);
-    for (int i=0;i<3;i++) { cards[i].setBackground(shape(i==model)); cards[i].setTextColor(i==model?Color.WHITE:Color.BLACK); cards[i].setEnabled(!busy); }
+    for (int i=0;i<2;i++) { cards[i].setBackground(shape(i==model)); cards[i].setTextColor(i==model?Color.WHITE:Color.BLACK); cards[i].setEnabled(!busy); }
     get.setText(DownloadService.running ? "جارٍ التنزيل " + DownloadService.percent + "%" : have ? "الموديل جاهز ✓" : "تنزيل الموديل");
     get.setEnabled(!DownloadService.running && !have);
     make.setEnabled(!busy && have); play.setEnabled(out!=null); save.setEnabled(out!=null);
