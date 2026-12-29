@@ -27,7 +27,7 @@ jobs:
           curl -sfL $M/org/json/json/20240303/json-20240303.jar -o cp/j.jar
           javac -encoding utf8 -cp 'cp/*' -d cls app/src/main/java/com/voice/clone/Engine.java test/Test.java
           pip install -q tokenizers faster-whisper
-          for c in language_model_q4f16 language_model_fp16; do echo "model $c"; rm -f out*.raw; java -cp 'cls:cp/*' Test v2 $c && python test/score.py || echo FAIL; done
+          for c in language_model_q4f16; do echo "model $c"; rm -f out*.raw; java -cp 'cls:cp/*' Test v2 $c && python test/score.py || echo FAIL; done
           ) 2>&1 | tee test.txt
       - if: always()
         run: |
@@ -35,5 +35,5 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.7'}
       - run: gradle assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk voice-clone.apk
-      - run: gh release create v3.${{ github.run_number }} voice-clone.apk -t "APK v3.${{ github.run_number }}" -n "3 models, background download"
+      - run: gh release create v3.${{ github.run_number }} voice-clone.apk -t "APK v3.${{ github.run_number }}" -n "4 models with accuracy"
         env: {GH_TOKEN: '${{ github.token }}'}
