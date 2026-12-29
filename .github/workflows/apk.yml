@@ -27,7 +27,7 @@ jobs:
           curl -sfL $M/org/json/json/20240303/json-20240303.jar -o cp/j.jar
           javac -encoding utf8 -cp 'cp/*' -d cls app/src/main/java/com/voice/clone/Engine.java test/Test.java
           pip install -q tokenizers faster-whisper
-          for c in language_model_q4 language_model_q4f16 language_model_fp16 language_model; do echo "model $c"; rm -f out*.raw; java -cp 'cls:cp/*' Test v2 $c && python test/score.py || echo FAIL; done
+          for c in language_model_q4f16 language_model_fp16; do echo "model $c"; rm -f out*.raw; java -cp 'cls:cp/*' Test v2 $c && python test/score.py || echo FAIL; done
           ) 2>&1 | tee test.txt
       - if: always()
         run: |

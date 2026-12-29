@@ -92,7 +92,7 @@ public class Engine {
                 all.put(cb).put(b).flip(); b = all;
               }
               len += n;
-              embeds = tensor(b, new long[]{1,n,b.remaining()/n}, half);
+              embeds = tensor(b, new long[]{1,n,b.remaining()/n}, false);
             }
           }
           long[] mask = new long[(int)len]; Arrays.fill(mask,1);
