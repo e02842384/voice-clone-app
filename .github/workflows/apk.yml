@@ -21,7 +21,7 @@ jobs:
           get $V3 v3 language_model_q4; get $V3 v3 language_model; get onnx-community/chatterbox-multilingual-ONNX v2 language_model_q4
           ffmpeg -loglevel error -i v3/default_voice.wav -f f32le -ac 1 -ar 24000 ref.raw
           M=https://repo1.maven.org/maven2
-          curl -sfL $M/com/microsoft/onnxruntime/onnxruntime/1.22.0/onnxruntime-1.22.0.jar -o cp/o.jar
+          curl -sfL $M/com/microsoft/onnxruntime/onnxruntime/1.24.3/onnxruntime-1.24.3.jar -o cp/o.jar
           curl -sfL $M/org/json/json/20240303/json-20240303.jar -o cp/j.jar
           javac -encoding utf8 -cp 'cp/*' -d cls app/src/main/java/com/voice/clone/Engine.java test/Test.java
           pip install -q tokenizers faster-whisper
