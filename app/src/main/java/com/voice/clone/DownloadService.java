@@ -30,7 +30,7 @@ public class DownloadService extends Service {
         for (String p:Models.files(m)) {
           File done=new File(dir,new File(p).getName()), part=new File(done.getPath()+".part");
           if (done.exists()) { got+=done.length(); continue; }
-          HttpURLConnection c=(HttpURLConnection)new URL("https://huggingface.co/"+Models.REPO[m]+"/resolve/main/"+p).openConnection();
+          HttpURLConnection c=(HttpURLConnection)new URL("https://huggingface.co/"+Models.REPO+"/resolve/main/"+p).openConnection();
           c.setReadTimeout(60000);
           if (part.length()>0) c.setRequestProperty("Range","bytes="+part.length()+"-");
           int code=c.getResponseCode(); if (code/100!=2) throw new IOException("HTTP "+code);

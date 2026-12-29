@@ -17,9 +17,10 @@ jobs:
           mkdir cp
           get() { mkdir -p $2; for f in tokenizer.json default_voice.wav; do [ -f $2/$f ] || curl -sfL https://huggingface.co/$1/resolve/main/$f -o $2/$f; done
             for n in speech_encoder embed_tokens $3 conditional_decoder; do for e in onnx onnx_data; do [ -f $2/$n.$e ] || curl -sfL https://huggingface.co/$1/resolve/main/onnx/$n.$e -o $2/$n.$e; done; done; }
-          V3=Masterx/chatterbox-multilingual-v3-ONNX
-          get $V3 v3 language_model_q4; get $V3 v3 language_model; get onnx-community/chatterbox-multilingual-ONNX v2 language_model_q4
-          ffmpeg -loglevel error -i v3/default_voice.wav -f f32le -ac 1 -ar 24000 ref.raw
+          get onnx-community/chatterbox-multilingual-ONNX v2 language_model_q4
+          get onnx-community/chatterbox-multilingual-ONNX v2 language_model_q4f16
+          get onnx-community/chatterbox-multilingual-ONNX v2 language_model
+          ffmpeg -loglevel error -i v2/default_voice.wav -f f32le -ac 1 -ar 24000 ref.raw
           M=https://repo1.maven.org/maven2
           curl -sfL $M/com/microsoft/onnxruntime/onnxruntime/1.24.3/onnxruntime-1.24.3.jar -o cp/o.jar
           curl -sfL $M/org/json/json/20240303/json-20240303.jar -o cp/j.jar
@@ -33,7 +34,7 @@ jobs:
           x=np.fromfile('out.raw','<f4'); x=np.interp(np.arange(0,len(x),1.5),np.arange(len(x)),x).astype('float32')
           print('heard', ' '.join(s.text for s in WhisperModel('small',compute_type='int8').transcribe(x,language='ar')[0]))
           P
-          for c in "v3 language_model_q4" "v2 language_model_q4" "v3 language_model"; do echo "model $c"; java -cp 'cls:cp/*' Test $c; python check.py ${c% *}; done
+          for c in language_model_q4 language_model_q4f16 language_model; do echo "model $c"; rm -f out.raw; java -cp 'cls:cp/*' Test v2 $c && python check.py v2 || echo FAIL; done
           ) 2>&1 | tee test.txt
       - if: always()
         run: |
