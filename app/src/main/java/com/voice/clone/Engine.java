@@ -54,8 +54,14 @@ public class Engine {
   }
 
   static OnnxTensor tensor(FloatBuffer b, long[] shape, boolean half) throws OrtException {
-    return half ? OnnxTensor.createTensor(env, ai.onnxruntime.platform.Fp16.convertFloatToFp16Buffer(b), shape, OnnxJavaType.FLOAT16)
-                : OnnxTensor.createTensor(env, b, shape);
+    if (!half) return OnnxTensor.createTensor(env, b, shape);
+    ShortBuffer h = ByteBuffer.allocateDirect(b.remaining()*2).order(ByteOrder.nativeOrder()).asShortBuffer();
+    for (int i=b.position(); i<b.limit(); i++) {
+      int x=Float.floatToIntBits(b.get(i)), sign=(x>>>16)&0x8000, e=((x>>>23)&0xff)-112;
+      h.put((short)(e<=0 ? sign : e>=31 ? sign|0x7c00 : sign|(e<<10)|((x>>>13)&0x3ff)));
+    }
+    h.flip();
+    return OnnxTensor.createTensor(env, h, shape, OnnxJavaType.FLOAT16);
   }
 
   public static float[] speak(File dir, String lmName, float[] voice, String text, Progress progress) throws Exception {
