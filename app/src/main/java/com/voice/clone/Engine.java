@@ -106,7 +106,8 @@ public class Engine {
       gen.remove(0); if (!gen.isEmpty() && gen.get(gen.size()-1)==6562) gen.remove(gen.size()-1);
       LongBuffer pt = ((OnnxTensor)ref.get(1)).getLongBuffer();
       long[] tok = new long[pt.remaining()+gen.size()]; int n = pt.remaining(); pt.get(tok,0,n);
-      for (long g:gen) tok[n++]=g;
+      for (long g:gen) if (g<6561) tok[n++]=g;
+      tok = Arrays.copyOf(tok,n);
       progress.at("تحويل إلى صوت...");
       try (OrtSession dec = open(dir,"conditional_decoder"); OnnxTensor st = longs(tok)) {
         Map<String,OnnxTensor> d = new HashMap<>();
