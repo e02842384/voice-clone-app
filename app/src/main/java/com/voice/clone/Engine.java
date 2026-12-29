@@ -49,14 +49,16 @@ public class Engine {
     return ids.stream().mapToLong(Long::longValue).toArray();
   }
 
+  static OrtSession.Result encode(File dir, OnnxTensor wav) throws OrtException {
+    try (OrtSession enc = open(dir,"speech_encoder")) { return enc.run(Collections.singletonMap("audio_values", wav)); }
+  }
+
   public static float[] speak(File dir, float[] voice, String text, Progress progress) throws Exception {
     long[] ids = tokenize(dir, text), pos = new long[ids.length];
     for (int i=0;i<ids.length;i++) pos[i] = ids[i] >= 6561 ? 0 : i-1;
     progress.at("تحليل بصمة الصوت...");
-    try (OrtSession enc = open(dir,"speech_encoder");
-         OnnxTensor wav = OnnxTensor.createTensor(env, FloatBuffer.wrap(voice), new long[]{1,voice.length});
-         OrtSession.Result ref = enc.run(Collections.singletonMap("audio_values", wav))) {
-      enc.close();
+    try (OnnxTensor wav = OnnxTensor.createTensor(env, FloatBuffer.wrap(voice), new long[]{1,voice.length});
+         OrtSession.Result ref = encode(dir, wav)) {
       List<Long> gen = new ArrayList<>(); gen.add(6561L);
       try (OrtSession emb = open(dir,"embed_tokens"); OrtSession lm = open(dir,"language_model_q4");
            OnnxTensor ex = OnnxTensor.createTensor(env, FloatBuffer.wrap(new float[]{0.5f}), new long[]{1})) {
