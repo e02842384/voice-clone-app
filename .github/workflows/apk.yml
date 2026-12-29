@@ -13,6 +13,7 @@ jobs:
           set -o pipefail
           (
           set -e
+          sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null
           mkdir cp
           get() { mkdir -p $2; for f in tokenizer.json default_voice.wav; do [ -f $2/$f ] || curl -sfL https://huggingface.co/$1/resolve/main/$f -o $2/$f; done
             for n in speech_encoder embed_tokens $3 conditional_decoder; do for e in onnx onnx_data; do [ -f $2/$n.$e ] || curl -sfL https://huggingface.co/$1/resolve/main/onnx/$n.$e -o $2/$n.$e; done; done; }
