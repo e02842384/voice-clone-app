@@ -1,10 +1,14 @@
 on: {push: {branches: [probe]}}
+permissions: {contents: write}
 jobs:
   p:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - run: |
+          exec > probe.txt
           B=https://huggingface.co/onnx-community/chatterbox-multilingual-ONNX
           curl -sL $B/resolve/main/tokenizer.json > t.json
           jq -c '{normalizer,pre_tokenizer,post_processor,model:(.model|{type,unk_token,m:.merges[0:3]}),a:.added_tokens[0:8]}' t.json | head -c 2500; echo
           curl -s https://huggingface.co/api/models/onnx-community/chatterbox-multilingual-ONNX/tree/main/onnx | jq -r '.[]|"F \(.path) \(.size)"'
+          git config user.name ci; git config user.email ci@x; git add probe.txt; git commit -qm out; git push -q origin HEAD:out
