@@ -1,72 +1,73 @@
 package com.voice.clone;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.media.*;
-import android.os.Bundle;
+import android.os.*;
 import android.view.View;
 import android.widget.*;
 import java.io.*;
-import java.net.*;
 import java.nio.*;
 
 public class MainActivity extends Activity {
-  static final String BASE = "https://huggingface.co/onnx-community/chatterbox-multilingual-ONNX/resolve/main/";
-  LinearLayout box; TextView status; EditText text; CheckBox consent;
-  Button get, rec, pick, make, play, save; float[] voice; File out; volatile boolean recording; MediaPlayer player;
+  LinearLayout box; TextView status; EditText text; CheckBox consent; ProgressBar bar;
+  Button get, rec, pick, make, play, save; Button[] cards=new Button[3]; float[] voice; File out; volatile boolean recording; MediaPlayer player;
+  int model; boolean busy; final Handler ui=new Handler(Looper.getMainLooper());
 
   protected void onCreate(Bundle b) {
     super.onCreate(b);
     getWindow().addFlags(128);
     getWindow().setStatusBarColor(Color.WHITE);
     getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+    model=getPreferences(0).getInt("model",0);
     box = new LinearLayout(this); box.setOrientation(1); box.setPadding(48,48,48,48); box.setLayoutDirection(1);
-    label("استنساخ الصوت").setTextSize(28);
-    get = button("تنزيل الموديل (١.٦ جيجا، مرة واحدة)", v -> download());
-    rec = button("سجّل عينة صوتك (١٠ ثوانٍ)", v -> record());
-    pick = button("أو اختر ملفاً صوتياً", v -> { Intent i=new Intent(Intent.ACTION_GET_CONTENT); i.setType("audio/*"); startActivityForResult(i,1); });
-    label("النص المطلوب"); text = new EditText(this); text.setHint("اكتب جملة أو جملتين"); box.addView(text);
-    consent = new CheckBox(this); consent.setText("الصوت صوتي أو معي إذن صاحبه"); box.addView(consent);
-    make = button("استنسخ الصوت", v -> generate());
-    play = button("تشغيل", v -> { try { if(player!=null) player.release(); player=new MediaPlayer(); player.setDataSource(out.getPath()); player.prepare(); player.start(); } catch(Exception e){ say("تعذر التشغيل"); } });
-    save = button("حفظ الملف", v -> { Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("audio/wav"); i.putExtra(Intent.EXTRA_TITLE,"cloned.wav"); startActivityForResult(i,2); });
-    play.setEnabled(false); save.setEnabled(false);
-    status = label("");
-    ScrollView s = new ScrollView(this); s.setBackgroundColor(Color.WHITE); s.setFitsSystemWindows(true); s.addView(box); setContentView(s);
+    label("استنساخ الصوت",30); label("يعمل على جهازك بدون إنترنت بعد تنزيل الموديل",14);
+    label("١. اختر الموديل",18);
+    for (int i=0;i<3;i++) { final int k=i; cards[i]=button(Models.NAMES[i], v -> { model=k; getPreferences(0).edit().putInt("model",k).apply(); paint(); }, false); }
+    get = button("", v -> {
+      if (DownloadService.running) return;
+      if (Build.VERSION.SDK_INT>=33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
+      startForegroundService(new Intent(this,DownloadService.class).putExtra("model",model)); }, true);
+    bar = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal); bar.setProgressTintList(ColorStateList.valueOf(Color.BLACK)); box.addView(bar,-1,40);
+    status = label("",15);
+    label("٢. عينة الصوت",18);
+    rec = button("سجّل صوتك (حتى ١٠ ثوانٍ)", v -> record(), false);
+    pick = button("اختر ملفاً صوتياً", v -> { Intent i=new Intent(Intent.ACTION_GET_CONTENT); i.setType("audio/*"); startActivityForResult(i,1); }, false);
+    label("٣. النص",18); text = new EditText(this); text.setHint("اكتب جملة أو جملتين"); text.setMinLines(3); text.setBackground(shape(false)); text.setPadding(36,36,36,36); box.addView(text);
+    consent = new CheckBox(this); consent.setText("الصوت صوتي أو معي إذن صاحبه"); consent.setButtonTintList(ColorStateList.valueOf(Color.BLACK)); box.addView(consent);
+    make = button("استنسخ الصوت", v -> generate(), true);
+    play = button("تشغيل", v -> { try { if(player!=null) player.release(); player=new MediaPlayer(); player.setDataSource(out.getPath()); player.prepare(); player.start(); } catch(Exception e){ say("تعذر التشغيل"); } }, false);
+    save = button("حفظ الملف", v -> { Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("audio/wav"); i.putExtra(Intent.EXTRA_TITLE,"cloned.wav"); startActivityForResult(i,2); }, false);
+    ScrollView sv = new ScrollView(this); sv.setBackgroundColor(Color.WHITE); sv.setFitsSystemWindows(true); sv.addView(box); setContentView(sv);
+    ui.post(new Runnable(){ boolean was; public void run(){
+      if (DownloadService.running || was) { bar.setProgress(DownloadService.percent); status.setText(DownloadService.message); }
+      was=DownloadService.running; paint(); ui.postDelayed(this,500); }});
   }
-  TextView label(String t){ TextView v=new TextView(this); v.setText(t); v.setTextSize(16); v.setTextColor(Color.BLACK); v.setPadding(0,24,0,8); box.addView(v); return v; }
-  Button button(String t, View.OnClickListener l){ Button x=new Button(this); x.setText(t); x.setOnClickListener(l); box.addView(x,-1,160); return x; }
+  protected void onDestroy(){ ui.removeCallbacksAndMessages(null); super.onDestroy(); }
+  GradientDrawable shape(boolean fill){ GradientDrawable g=new GradientDrawable(); g.setCornerRadius(40); g.setColor(fill?Color.BLACK:Color.WHITE); g.setStroke(3,Color.BLACK); return g; }
+  void paint(){
+    boolean have=Models.ready(getFilesDir(),model);
+    for (int i=0;i<3;i++) { cards[i].setBackground(shape(i==model)); cards[i].setTextColor(i==model?Color.WHITE:Color.BLACK); cards[i].setEnabled(!busy); }
+    get.setText(DownloadService.running ? "جارٍ التنزيل " + DownloadService.percent + "%" : have ? "الموديل جاهز ✓" : "تنزيل الموديل");
+    get.setEnabled(!DownloadService.running && !have);
+    make.setEnabled(!busy && have); play.setEnabled(out!=null); save.setEnabled(out!=null);
+    for (Button x : new Button[]{get,make,play,save}) x.setAlpha(x.isEnabled()?1f:0.4f);
+  }
+  TextView label(String t,int size){ TextView v=new TextView(this); v.setText(t); v.setTextSize(size); v.setTextColor(Color.BLACK); v.setPadding(0,20,0,12); box.addView(v); return v; }
+  Button button(String t, View.OnClickListener l, boolean fill){
+    Button x=new Button(this); x.setText(t); x.setAllCaps(false); x.setOnClickListener(l); x.setBackground(shape(fill)); x.setTextColor(fill?Color.WHITE:Color.BLACK); x.setStateListAnimator(null); x.setMinHeight(150); x.setPadding(32,24,32,24);
+    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,10,0,10); box.addView(x,p); return x; }
   void say(String s){ runOnUiThread(() -> status.setText(s)); }
   interface Job { void run() throws Exception; }
   void work(Job j){
-    get.setEnabled(false); make.setEnabled(false);
+    busy=true; bar.setIndeterminate(true); paint();
     new Thread(() -> {
       try { j.run(); } catch (Throwable e) { say("خطأ: " + e.getMessage()); }
-      runOnUiThread(() -> { get.setEnabled(true); make.setEnabled(true); play.setEnabled(out!=null); save.setEnabled(out!=null); });
+      runOnUiThread(() -> { busy=false; bar.setIndeterminate(false); paint(); });
     }).start();
   }
-
-  void download(){ work(() -> {
-    String[] f = {"tokenizer.json"};
-    java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(f));
-    for (String n : new String[]{"speech_encoder","embed_tokens","language_model_q4","conditional_decoder"}) { all.add("onnx/"+n+".onnx"); all.add("onnx/"+n+".onnx_data"); }
-    for (String p : all) {
-      File done = new File(getFilesDir(), new File(p).getName()), part = new File(done.getPath()+".part");
-      if (done.exists()) continue;
-      HttpURLConnection c = (HttpURLConnection) new URL(BASE+p).openConnection();
-      c.setReadTimeout(60000);
-      if (part.exists()) c.setRequestProperty("Range","bytes="+part.length()+"-");
-      boolean resume = c.getResponseCode()==206;
-      if (c.getResponseCode()/100!=2) throw new IOException("HTTP "+c.getResponseCode());
-      long n = resume ? part.length() : 0, total = n + c.getContentLengthLong(), shown = 0;
-      try (InputStream in=c.getInputStream(); OutputStream o=new FileOutputStream(part,resume)) {
-        byte[] buf=new byte[1<<16]; int k;
-        while ((k=in.read(buf))>0) { o.write(buf,0,k); n+=k; if (n-shown>5_000_000) { shown=n; say(done.getName()+"  "+(n*100/total)+"%"); } }
-      }
-      if (n<total || !part.renameTo(done)) throw new IOException("انقطع التنزيل، اضغط مرة أخرى");
-    }
-    say("الموديل جاهز، يعمل الآن بدون إنترنت");
-  }); }
 
   void record(){
     if (checkSelfPermission("android.permission.RECORD_AUDIO")!=0) { requestPermissions(new String[]{"android.permission.RECORD_AUDIO"},1); return; }
@@ -108,10 +109,12 @@ public class MainActivity extends Activity {
 
   void generate(){
     String t = text.getText().toString().trim();
-    if (!new File(getFilesDir(),"conditional_decoder.onnx_data").exists()) { say("نزّل الموديل أولاً"); return; }
+    if (busy) return;
+    final int m=model;
+    if (!Models.ready(getFilesDir(),m)) { say("نزّل الموديل أولاً"); return; }
     if (voice==null || t.isEmpty() || t.length()>200 || !consent.isChecked()) { say("جهّز العينة، واكتب نصاً حتى ٢٠٠ حرف، ووافق على الإقرار"); return; }
     work(() -> {
-      float[] w = Engine.speak(getFilesDir(), voice, t, this::say);
+      float[] w = Engine.speak(Models.dir(getFilesDir(),m), Models.LM[m], voice, t, this::say);
       ByteBuffer b = ByteBuffer.allocate(44+w.length*2).order(ByteOrder.LITTLE_ENDIAN);
       b.put("RIFF".getBytes()).putInt(36+w.length*2).put("WAVEfmt ".getBytes()).putInt(16).putShort((short)1).putShort((short)1)
        .putInt(24000).putInt(48000).putShort((short)2).putShort((short)16).put("data".getBytes()).putInt(w.length*2);

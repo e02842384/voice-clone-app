@@ -30,7 +30,7 @@ public class Engine {
     for (int i=0;i<a.length();i++) { String s=a.getJSONObject(i).getString("content"); added.put(s,a.getJSONObject(i).getInt("id")); alt.append(Pattern.quote(s)).append('|'); }
     String w = "\\p{L}\\p{M}\\p{Nd}\\p{Pc}";
     Matcher t = Pattern.compile(alt + "["+w+"]+|[^"+w+"\\s\\[]+|\\[").matcher(
-      ("[ar]" + Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFKD)).replace(" ","[SPACE]"));
+      ("[ar]" + Normalizer.normalize(dir.getName().equals("v3") ? text : text.toLowerCase(Locale.ROOT), Normalizer.Form.NFKD)).replace(" ","[SPACE]"));
     List<Long> ids = new ArrayList<>(Arrays.asList(6563L,255L));
     while (t.find()) {
       String s = t.group();
@@ -53,14 +53,14 @@ public class Engine {
     try (OrtSession enc = open(dir,"speech_encoder")) { return enc.run(Collections.singletonMap("audio_values", wav)); }
   }
 
-  public static float[] speak(File dir, float[] voice, String text, Progress progress) throws Exception {
+  public static float[] speak(File dir, String lmName, float[] voice, String text, Progress progress) throws Exception {
     long[] ids = tokenize(dir, text), pos = new long[ids.length];
     for (int i=0;i<ids.length;i++) pos[i] = ids[i] >= 6561 ? 0 : i-1;
     progress.at("تحليل بصمة الصوت...");
     try (OnnxTensor wav = OnnxTensor.createTensor(env, FloatBuffer.wrap(voice), new long[]{1,voice.length});
          OrtSession.Result ref = encode(dir, wav)) {
       List<Long> gen = new ArrayList<>(); gen.add(6561L);
-      try (OrtSession emb = open(dir,"embed_tokens"); OrtSession lm = open(dir,"language_model_q4");
+      try (OrtSession emb = open(dir,"embed_tokens"); OrtSession lm = open(dir,lmName);
            OnnxTensor ex = OnnxTensor.createTensor(env, FloatBuffer.wrap(new float[]{0.5f}), new long[]{1})) {
         Map<String,OnnxTensor> in = new HashMap<>();
         for (int l=0;l<30;l++) for (String k : new String[]{"key","value"})
@@ -111,7 +111,7 @@ public class Engine {
       try (OrtSession dec = open(dir,"conditional_decoder"); OnnxTensor st = longs(tok)) {
         Map<String,OnnxTensor> d = new HashMap<>();
         d.put("speech_tokens",st); d.put("speaker_embeddings",(OnnxTensor)ref.get(2)); d.put("speaker_features",(OnnxTensor)ref.get(3));
-        try (OrtSession.Result r = dec.run(d)) { FloatBuffer f=((OnnxTensor)r.get(0)).getFloatBuffer(); float[] o=new float[f.remaining()]; f.get(o); return o; }
+        try (OrtSession.Result r = dec.run(d)) { FloatBuffer f=((OnnxTensor)r.get(0)).getFloatBuffer(); float[] o=new float[f.remaining() - (dir.getName().equals("v3") ? 960 : 0)]; f.get(o); return o; }
       }
     }
   }
