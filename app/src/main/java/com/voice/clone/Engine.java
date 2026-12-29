@@ -53,6 +53,11 @@ public class Engine {
     try (OrtSession enc = open(dir,"speech_encoder")) { return enc.run(Collections.singletonMap("audio_values", wav)); }
   }
 
+  static OnnxTensor tensor(FloatBuffer b, long[] shape, boolean half) throws OrtException {
+    return half ? OnnxTensor.createTensor(env, ai.onnxruntime.platform.Fp16.convertFloatToFp16Buffer(b), shape, OnnxJavaType.FLOAT16)
+                : OnnxTensor.createTensor(env, b, shape);
+  }
+
   public static float[] speak(File dir, String lmName, float[] voice, String text, Progress progress) throws Exception {
     long[] ids = tokenize(dir, text), pos = new long[ids.length];
     for (int i=0;i<ids.length;i++) pos[i] = ids[i] >= 6561 ? 0 : i-1;
@@ -62,9 +67,10 @@ public class Engine {
       List<Long> gen = new ArrayList<>(); gen.add(6561L);
       try (OrtSession emb = open(dir,"embed_tokens"); OrtSession lm = open(dir,lmName);
            OnnxTensor ex = OnnxTensor.createTensor(env, FloatBuffer.wrap(new float[]{0.5f}), new long[]{1})) {
+        boolean half = lmName.contains("16");
         Map<String,OnnxTensor> in = new HashMap<>();
         for (int l=0;l<30;l++) for (String k : new String[]{"key","value"})
-          in.put("past_key_values."+l+"."+k, OnnxTensor.createTensor(env, FloatBuffer.allocate(0), new long[]{1,16,0,64}));
+          in.put("past_key_values."+l+"."+k, tensor(FloatBuffer.allocate(0), new long[]{1,16,0,64}, half));
         OrtSession.Result prev = null; long len = 0;
         for (int step=0; step<600; step++) {
           OnnxTensor embeds;
@@ -80,7 +86,7 @@ public class Engine {
                 all.put(cb).put(b).flip(); b = all;
               }
               len += n;
-              embeds = OnnxTensor.createTensor(env, b, new long[]{1,n,b.remaining()/n});
+              embeds = tensor(b, new long[]{1,n,b.remaining()/n}, half);
             }
           }
           long[] mask = new long[(int)len]; Arrays.fill(mask,1);
